@@ -46,7 +46,7 @@ class LogMonitor:
 
             try:
                 entry = json.loads(line)
-                # normalise source_ip — take first in X-Forwarded-For chain
+                # normalise source_ip, take first in X-Forwarded-For chain
                 raw_ip = entry.get("source_ip", "")
                 entry["source_ip"] = raw_ip.split(",")[0].strip() or "unknown"
                 yield entry

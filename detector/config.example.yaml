@@ -1,0 +1,31 @@
+# HNG Anomaly Detection Engine — Configuration Template
+# Copy this file to config.yaml and fill in your real values.
+# config.yaml is git-ignored and will never be committed to the repo.
+
+log_path: /var/log/nginx/hng-access.log
+
+audit_log: /var/log/detector/audit.log
+
+# Slack incoming webhook URL — keep this secret, never commit the real value
+slack_webhook: "https://hooks.slack.com/services/YOUR/WEBHOOK/URL"
+
+dashboard:
+  port: 8080
+  refresh_seconds: 3
+
+thresholds:
+  z_score: 3.0 # flag if z-score exceeds this
+  rate_multiplier: 5.0 # flag if rate > mean * this
+  error_rate_multiplier: 3.0 # tighten thresholds if IP error rate > baseline * this
+
+windows:
+  per_ip_seconds: 60 # sliding window size for per-IP tracking
+  global_seconds: 60 # sliding window size for global traffic
+  baseline_minutes: 30 # rolling window for baseline computation
+  baseline_recalc_seconds: 60 # how often to recalculate mean/stddev
+
+unban_schedule:
+  - 600 # 10 min  (1st offence)
+  - 1800 # 30 min  (2nd offence)
+  - 7200 # 2 hours (3rd offence)
+  - -1 # permanent (4th+ offence)

@@ -1,31 +1,39 @@
-import time, math, threading
-from collections import deque, defaultdict
+import math
+import threading
+import time
+from collections import defaultdict, deque
+
 
 class BaselineTracker:
     """
-    Maintains a rolling 30-minute window of per-second global request counts.
-    Recalculates mean and stddev every 60 seconds.
+    Maintains a rolling baseline of per-second global request counts.
+    Window size and recalculation interval are read from config so they
+    can be tuned without touching code.
     Also keeps hourly slots so the current hour's data is preferred
     once it has >= 120 samples.
     """
-    WINDOW_SECONDS   = 30 * 60   # 30 minutes
-    RECALC_INTERVAL  = 60        # seconds between recalculations
-    MIN_SAMPLES      = 10        # floor before we trust the baseline
-    FLOOR_MEAN       = 1.0       # never let mean drop below this
-    FLOOR_STDDEV     = 0.5
 
-    def __init__(self):
-        # deque of (timestamp, count) tuples — one per second
+    MIN_SAMPLES = 10  # minimum samples before the baseline is trusted
+    FLOOR_MEAN = 1.0  # never let mean drop below this
+    FLOOR_STDDEV = 0.5
+
+    def __init__(self, cfg: dict):
+        wins = cfg.get("windows", {})
+        # Rolling window length and recalculation cadence — driven by config
+        self.WINDOW_SECONDS = int(wins.get("baseline_minutes", 30)) * 60
+        self.RECALC_INTERVAL = int(wins.get("baseline_recalc_seconds", 60))
+
+        # deque of (timestamp, count) tuples, one per second
         self._window: deque = deque()
         # hourly buckets: hour_int -> list[count]
         self._hourly: defaultdict = defaultdict(list)
         self._lock = threading.Lock()
 
-        self.effective_mean   = self.FLOOR_MEAN
+        self.effective_mean = self.FLOOR_MEAN
         self.effective_stddev = self.FLOOR_STDDEV
 
         # error rate baseline (4xx/5xx per second)
-        self.error_mean   = 0.1
+        self.error_mean = 0.1
         self.error_stddev = 0.1
         self._error_window: deque = deque()
 
@@ -59,7 +67,7 @@ class BaselineTracker:
             ecounts = [c for _, c in self._error_window]
 
         if len(counts) < self.MIN_SAMPLES:
-            return   # not enough data yet
+            return  # not enough data yet
 
         # prefer current hour if it has >= 120 samples
         hour = int(time.strftime("%H", time.localtime(ts)))
@@ -69,17 +77,17 @@ class BaselineTracker:
         else:
             source = counts
 
-        mean   = sum(source) / len(source)
+        mean = sum(source) / len(source)
         stddev = math.sqrt(sum((x - mean) ** 2 for x in source) / len(source))
 
-        self.effective_mean   = max(mean,   self.FLOOR_MEAN)
+        self.effective_mean = max(mean, self.FLOOR_MEAN)
         self.effective_stddev = max(stddev, self.FLOOR_STDDEV)
 
         # error baseline
         if ecounts:
-            em   = sum(ecounts) / len(ecounts)
-            esd  = math.sqrt(sum((x - em) ** 2 for x in ecounts) / len(ecounts))
-            self.error_mean   = max(em,  0.05)
+            em = sum(ecounts) / len(ecounts)
+            esd = math.sqrt(sum((x - em) ** 2 for x in ecounts) / len(ecounts))
+            self.error_mean = max(em, 0.05)
             self.error_stddev = max(esd, 0.05)
 
         return self.effective_mean, self.effective_stddev

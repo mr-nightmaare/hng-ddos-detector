@@ -13,7 +13,7 @@ class Notifier:
         except Exception:
             pass
 
-    # ------------------------------------------------------------------ #
+
     def send_ban(self, anomaly: dict, duration: int):
         ts  = datetime.fromtimestamp(anomaly["ts"], tz=timezone.utc).isoformat()
         dur = f"{duration}s" if duration != -1 else "PERMANENT"
